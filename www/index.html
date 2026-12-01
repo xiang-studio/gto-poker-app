@@ -1519,7 +1519,7 @@ function rbRender(){const el=$('rbOv');if(!el)return;rbFix();const c=RB.cfg,m=rb
   const n=Object.keys(RB.sel).filter(h=>RB.sel[h]).reduce((a,h)=>a+rbCb(h),0);
   body=`<div style="margin-top:10px;font-size:14px">${t2}</div>
   ${D?'':`<div class="rbbr">${ks.map(k=>`<button class="rbb ${RB.brush===k?'on':''}" data-rbbr="${k}" style="--c:${RBCOL[k]}"><i></i>${A.map[k][0]}</button>`).join('')}<button class="rbb ${RB.brush==='fold'?'on':''}" data-rbbr="fold" style="--c:#2a3530"><i></i>擦掉（棄牌）</button></div>
-  <div class="mut" style="font-size:12px;margin-top:4px">先選上面的畫筆，再按住格子滑動塗色。沒塗的牌＝棄牌。${ORDER.some(h=>!A.ev[h])?'變暗的牌是你不會走到這一步的牌，不用塗。':''}</div>
+  <div class="mut" style="font-size:12px;margin-top:4px">先選上面的畫筆，再按住格子滑動塗色。沒塗的牌＝棄牌。${ORDER.some(h=>!A.ev[h])?`<br>亮的牌＝你在 ${RB.cfg.pos} 會開池的牌（要你決定的範圍，不是答案）；暗的牌你不會開池，不用塗。`:''}</div>
   <div class="chips" style="margin-top:6px"><button class="chip" data-rbqs="pp">＋全部對子</button><button class="chip" data-rbqs="ax">＋同花 A</button><button class="chip" data-rbqs="sc">＋同花連張</button><button class="chip" data-rbqs="bw">＋兩張大牌</button></div>`}
   ${gh}
   ${D?`<div style="margin-top:10px"><b style="font-size:20px">${D.sc} 分</b>　<span class="mut">你玩了 ${D.mine}% 的牌，solver 是 ${D.gto}%${D.mine>D.gto+4?'，整體偏鬆':D.mine<D.gto-4?'，整體偏緊':''}</span></div>

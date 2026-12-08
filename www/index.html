@@ -834,19 +834,21 @@ function hrcLookup(){if(NOV||window.HRCOFF)return null;const L=POS[S.n],pos=S.po
   node=at(pos);return node?{D,node,kind:'vs4b',facing:n2.a[r2][1]}:null}
  return null}
 function hrcApply(A,h){A.src='est';if(A.fixed)return A;let R=null;hrcPick.pending=false;try{R=hrcLookup()}catch(e){R=null}if(!R){A.hrcPending=hrcPick.pending;return A}
+ const est0=Object.assign({},(A.grid&&A.grid[h])||{});/*12/8：這手牌在估算模型的頻率，萬一 solver 在這個節點沒有這手牌時用*/
  const {D,node,kind}=R,m=D.meta,eff=effBB();const na=node.a.length;const keyOf=a=>a[0]==='F'?null:a[0]==='C'?(kind==='open'?'limp':'call'):a[2]?'shove':(kind==='open'?'raise':'v3');
  const keys=node.a.map(keyOf);const g=blank(),ev={};let W=0,In=0;const cb=h=>h.length===2?6:h[2]==='s'?4:12;
- for(const h in node.h){const v=node.h[h];const o={},e={};const bf={};for(let i=0;i<na;i++){const k=keys[i]||'fold';const f=v[i]/100;if(k!=='fold'&&f>0)o[k]=(o[k]||0)+f;if(!(k in e)||f>bf[k]){e[k]=v[na+i]/100;bf[k]=f}}g[h]=o;ev[h]=e}
+ for(const h in node.h){const v=node.h[h];const o={},e={};const bf={};for(let i=0;i<na;i++){const k=keys[i]||'fold';const f=v[i]/100;if(k!=='fold'&&f>0)o[k]=(o[k]||0)+f;if(!(k in e)||f>bf[k]){e[k]=v[na+i]/100;bf[k]=f}}{let sm=0,fr=0;for(const k in o)sm+=o[k];for(let i=0;i<na;i++)if(!keys[i])fr+=v[i];if(sm>1||(fr===0&&sm>.94&&sm<1))for(const k in o)o[k]/=sm}/*12/8：匯出檔每個動作各自四捨五入到整數%，加總可能 99% 或 101%；solver 的棄牌是 0 時補回 100%，超過 100% 時壓回 100%*/g[h]=o;ev[h]=e}
  if(kind==='open'){ORDER.forEach(h=>{W+=cb(h);In+=cb(h)*tot(g[h]||{})})}
  const map={};node.a.forEach((a,i)=>{const k=keys[i];if(!k||map[k])return;const amt=a[1];
   if(k==='raise')map[k]=[`加注到 ${fmt(amt)}BB`,'raise',amt];else if(k==='limp')map[k]=['Limp（補 0.5BB）','call'];
   else if(k==='call')map[k]=[kind==='vsshove'?'跟注全下':kind==='vsopen'?`跟注 ${fmt(R.facing)}BB`:`跟注到 ${fmt(R.facing)}BB`,'call'];
   else if(k==='v3')map[k]=[`${kind==='vsopen'?'3bet':kind==='vs3b'?'4bet':'5bet'} 到 ${fmt(amt)}BB`,'raise',amt];
   else if(k==='shove')map[k]=[kind==='open'?'全下':kind==='vsshove'?'再全下':kind==='vsopen'?'3bet 全下':kind==='vs3b'?'4bet 全下':(R.facing>=eff*.9?'跟注全下':'5bet 全下'),'shove',eff]});
+ A.offHand=false;if(!(h in node.h)){/*12/8：solver 在這個節點沒有這手牌（GTO 不會用它走到這一步）→ 不能顯示成「HRC：棄牌 100%」。範圍表照用 HRC，這一手改用估算並在畫面標示*/const o2={};for(const k in est0){const f=est0[k];if(!(f>0))continue;const kk=map[k]?k:(k==='b3'&&map.v3)?'v3':((k==='v3'||k==='b3'||k==='raise')&&map.shove)?'shove':((k==='v3'||k==='b3')&&map.raise)?'raise':(k==='limp'&&map.call)?'call':(k==='call'&&map.limp)?'limp':(k!=='fold'&&map.call)?'call':(k!=='fold'&&map.shove)?'shove':null;if(kk)o2[kk]=(o2[kk]||0)+f}let s2=0;for(const k in o2)s2+=o2[k];if(s2>1)for(const k in o2)o2[k]/=s2;g[h]=o2;A.offHand=true}
  A.grid=g;A.map=map;A.ev=ev;A.src='hrc';A.hrcPot=(m.bbante?m.ante:m.ante*m.n)+Object.values(HRCPUT).reduce((a,b)=>a+b,0);A.hrcMeta=m;A.hrcSbAdj=R.sbAdj?R.facing:0;A.hrcJam=R.jam?1:0;A.hrcSB=!m.bbante&&((kind==='open'&&S.pos==='SB')||((kind==='vsopen'||kind==='vs4b')&&S.opener==='SB')||(kind==='vs3b'&&S.pos==='SB'));A.mode=undefined;A.foldLabel=undefined;
  if(kind==='open'){A.pct=In/W*100;A.pctCal=A.pct}
  A.reasons=[].concat(kind==='open'?[`${S.pos} 這個位置的入池範圍約 ${fmt(A.pct,0)}%。`]:[]);
- const oh=g[h]||{};const mx=Math.max(1-tot(oh),...Object.values(oh),0);A.marginal=mx<.85&&tot(oh)>.03;A.notInRange=!(h in node.h);return A}
+ const oh=g[h]||{};const mx=Math.max(1-tot(oh),...Object.values(oh),0);A.mixed=mx<.85&&tot(oh)>.03;A.marginal=A.mixed&&(1-tot(oh))>.15;/*12/8：邊緣牌＝有時棄牌的牌；只在兩種入池打法間混合（例：AA limp／加注）不算邊緣，否則對手調整會把強牌搬去棄牌*/A.notInRange=!(h in node.h);return A}
 
 /* 判定（使用者 11/23、11/25 決定）：以 EV 損失為準、頻率只顯示不判錯；損失 <底池 1% 可、1–3% 小虧、>3% 錯。只有 HRC 逐手資料才判；估算情境不判錯。 */
 function hrcGrade(A,h,keys){if(!A||A.src!=='hrc'||!A.ev||!A.ev[h]||!A.hrcPot)return null;const e=A.ev[h];const vals=Object.values(e);if(!vals.length)return null;const best=Math.max(...vals);let mine=-1e9;for(const k of keys){if(k in e)mine=Math.max(mine,e[k])}if(mine<-1e8)return null;const loss=Math.max(0,best-mine);return{loss,pot:A.hrcPot,pct:loss/A.hrcPot*100}}
@@ -1046,7 +1048,7 @@ function exploit(A,h,P){
   if(P.lot3b||P.aggro){if(A.marginal){mv(o,'raise','fold',.7);out.notes.push(`${P.name} 常 3bet / 很凶 → 邊緣牌降低開池頻率。`)}else out.notes.push(`${P.name} 很凶：準備好用強牌 4bet 或跟注設陷阱。`)}}
  if(k==='limp'){
   if(P.passive||P.loose){if(rfiSet(S.pos==='BB'||S.pos==='SB'?'BTN':S.pos).has(h)){mv(o,'limp','raise',.8);mv(o,'call','raise',.6);mv(o,'fold','raise',.6)}out.notes.push(`${P.name} 鬆弱 limp → iso頻率提高、尺寸可加大 1~2BB，翻後持續拿價值。`)}
-  if(P.aggro){mv(o,'raise',A.map.limp?'limp':A.map.call?'call':'fold',.3);out.notes.push(`小心 ${P.name} limp-reraise，較弱的牌少iso。`)}}
+  if(P.aggro){if(expand('TT+,AQs+,AKo').has(h))out.notes.push(`${P.name} 會 limp-reraise：這手夠強，照常 iso，被再加注就繼續打。`);else{mv(o,'raise',A.map.limp?'limp':A.map.call?'call':'fold',.3);out.notes.push(`小心 ${P.name} limp-reraise，較弱的牌少iso。`)}}}
  if(k==='vsopen'){
   if(P.tight&&!P.f3bHigh){if(has('b3')){mv(o,'b3',has('call')?'call':'fold',.8);out.notes.push(`${P.name} 開池範圍很緊，3bet 詐唬很難成功 → 幾乎不詐唬。`)}
    if(has('v3')&&!expand('QQ+,AK').has(h)&&A.map.call){mv(o,'v3','call',.6);out.notes.push('對緊手，QQ 以下的 3bet 改成多跟注控池。')}
@@ -1104,6 +1106,7 @@ function bindRng(){document.querySelectorAll('[data-rng]').forEach(b=>b.onclick=
 /* ---------- render preflop advice ---------- */
 let lastCtx=null;
 function srcBadge(A){SRCN=(typeof SRCN==='number'?SRCN:0)+1;const sid='srcd'+SRCN;const st='class="mut" style="font-size:11.5px;margin-top:2px"';
+ if(A.offHand)return `<div ${st}><span class="srcb srcb-est">估算</span> GTO 不會用這手牌走到這一步，solver 在這裡沒有這手牌的資料；這一手的頻率是依公開圖表推估（範圍表其他牌仍是 HRC 逐手）。</div>`;
  if(A.src==='hrc'){const m=A.hrcMeta;return `<div ${st}><span class="srcb srcb-hrc" onclick="gxToggle('${sid}')">HRC 逐手 ⓘ</span><span id="${sid}" hidden> ${m.n} 人桌・${fmt(m.stack)}BB・開池 ${fmt(m.open)}BB・${m.bbante?'大盲前注・':''}無抽水（有抽水的牌桌，大小盲的防守和跟注要再緊一點）${A.hrcJam?'<br>這個籌碼深度下，solver 的開池只有「全下或棄牌」，所以這裡以全下計算。':''}${A.hrcSB?'<br>小盲加注尺寸用 '+fmt(A.map.raise?A.map.raise[2]:(A.hrcMeta.sb||3))+'BB 計算。':''}${A.hrcSbAdj?'<br>小盲加注以 '+fmt(A.hrcSbAdj)+'BB 計算（solver 選的尺寸），和你輸入的尺寸略有不同。':''}</div>`}
  if(A.hrcPending)return `<div ${st}><span class="srcb srcb-est">載入中</span> 正在載入這個設定的 solver 資料…</div>`;
  if(A.estNote==='icm')return `<div ${st}><span class="srcb srcb-est" onclick="gxToggle('${sid}')">估算 ⓘ</span><span id="${sid}" hidden> 以 HRC 籌碼 EV 解為底，再依賽事階段做 ICM 調整；調整幅度是推估的。</span></div>`;
@@ -1271,7 +1274,7 @@ function update(){try{anteSync()}catch(e){}try{renderPostHand();if(PS.board.filt
   if(MX){html+=(MX.mix?'':`<div class="act-big c-${top.cls}">${top.lab}</div>${sz?`<div class="mut">＝ ${chips(sz)} 籌碼</div>`:''}`)+mixHTML(MX,LF,'mxpre')+(MX.mix&&!P?rngHTML('pre'):'')}
   else{html+=`<div class="act-big c-${top.cls}">${top.lab}${rows.length>1?` <span class="pctb">${Math.round(top.f*100)}%</span>`:''}</div>${sz?`<div class="mut">＝ ${chips(sz)} 籌碼</div>`:''}`;
   if(rows.length>1){html+=stratHTML(rows)+(P?'':rngHTML('pre'))}}}
- const tags=[];if(A.pct)tags.push(`<span class="tag">範圍 ${fmt(A.pct,0)}%</span>`);tags.push(`<span class="tag">有效 ${fmt(eff)}BB</span>`);if(A.marginal)tags.push('<span class="tag w">邊緣牌・混合頻率</span>');if(A.notInOpen)tags.push('<span class="tag w">這手本來不在你的開池範圍</span>');
+ const tags=[];if(A.pct)tags.push(`<span class="tag">範圍 ${fmt(A.pct,0)}%</span>`);tags.push(`<span class="tag">有效 ${fmt(eff)}BB</span>`);if(A.marginal)tags.push('<span class="tag w">邊緣牌・混合頻率</span>');else if(A.mixed)tags.push('<span class="tag w">混合頻率</span>');if(A.notInOpen)tags.push('<span class="tag w">這手本來不在你的開池範圍</span>');
  html+=`<div style="margin-top:6px">${tags.join('')}</div><ul class="ex">${A.reasons.map(r=>`<li>${r}</li>`).join('')}</ul>`;
  let adjLab='';
  if(P){const E=exploit(A,h,P);const changed=!A.fixed&&Object.keys(Object.assign({},E.o,A.grid[h])).some(k=>Math.abs((E.o[k]||0)-((A.grid[h]||{})[k]||0))>.04);
